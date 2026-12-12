@@ -1,0 +1,26 @@
+{
+  "name": "gym-ai-receptionist-demo",
+  "version": "1.0.0",
+  "description": "Demo AI receptionist chatbot for gyms, powered by Google Gemini or Anthropic Claude",
+  "main": "server.js",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node tests/run-tests.js",
+    "test:mock": "node tests/run-tests.js",
+    "test:fakes": "node tests/run-fakes.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "UNLICENSED",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
+    "@google/genai": "^3.9.0",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "mongodb": "^7.10.0"
+  }
+}

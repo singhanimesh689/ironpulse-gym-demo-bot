@@ -1,0 +1,25 @@
+# Render Blueprint: free Node web service for the IronPulse gym demo bot.
+# In Render: New > Blueprint, pick this repo. Or create a Web Service manually with the same settings.
+services:
+  - type: web
+    name: ironpulse-gym-demo-bot
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: AI_PROVIDER
+        value: gemini
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
+      - key: TRUST_PROXY
+        value: "1"
+      - key: ADMIN_SECRET
+        generateValue: true
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false

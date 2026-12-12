@@ -1,0 +1,115 @@
+{
+  "botName": "Pulse",
+  "builderCredit": "Your Name",
+  "greeting": "Hi! 👋 I'm Pulse, the AI receptionist of IronPulse Fitness. Ask me about plans, timings, trainers - or book a free trial. I can chat in English, Hindi, Hinglish or Kannada.",
+
+  "gym": {
+    "name": "IronPulse Fitness",
+    "tagline": "Train hard. Train smart. Right in HSR Layout.",
+    "heroHeadline": "Your strongest self starts in HSR Layout",
+    "heroSubtext": "Cardio, free weights, functional training and personal coaching - open early, open late. Try a day on us.",
+    "area": "HSR Layout",
+    "city": "Bangalore",
+    "address": "Sample address, 27th Main, HSR Layout Sector 1, Bangalore 560102",
+    "phone": "+91 99999 00000",
+    "email": "demo@example.com",
+    "ownerName": "Sample Owner"
+  },
+
+  "brand": {
+    "primary": "#ff5a1f",
+    "accent": "#ffb020",
+    "background": "#0b0d12",
+    "surface": "#141821"
+  },
+
+  "currencySymbol": "₹",
+
+  "hours": [
+    { "days": "Monday - Saturday", "open": "5:30 AM", "close": "10:30 PM" },
+    { "days": "Sunday", "open": "7:00 AM", "close": "1:00 PM" }
+  ],
+
+  "trialSlots": [
+    { "days": "Monday - Saturday", "windows": ["6:00 AM - 11:00 AM", "4:00 PM - 8:00 PM"] },
+    { "days": "Sunday", "windows": ["8:00 AM - 11:00 AM"] }
+  ],
+
+  "joiningFee": 500,
+
+  "plans": [
+    {
+      "name": "Monthly",
+      "durationMonths": 1,
+      "price": 1800,
+      "features": ["Full gym access during opening hours", "Cardio + free weights + functional zone", "Locker & shower access", "Initial workout orientation"]
+    },
+    {
+      "name": "Quarterly",
+      "durationMonths": 3,
+      "price": 4800,
+      "features": ["Everything in Monthly", "Body measurement check-in every month", "Freeze up to 7 days"]
+    },
+    {
+      "name": "Half-yearly",
+      "durationMonths": 6,
+      "price": 8400,
+      "highlight": true,
+      "features": ["Everything in Quarterly", "Freeze up to 15 days", "1 diet consult session included"]
+    },
+    {
+      "name": "Annual",
+      "durationMonths": 12,
+      "price": 14400,
+      "features": ["Everything in Half-yearly", "Freeze up to 30 days", "2 personal training sessions included"]
+    }
+  ],
+
+  "personalTraining": {
+    "price": 6000,
+    "period": "month",
+    "sessions": 12,
+    "description": "One-on-one sessions with a trainer, planned around your goal. Sample pricing."
+  },
+
+  "dietConsult": {
+    "price": 800,
+    "description": "Initial diet consultation with a simple meal plan based on your routine and goal. Sample pricing."
+  },
+
+  "facilities": [
+    { "name": "Cardio zone", "description": "Treadmills, cross-trainers, bikes and rowers." },
+    { "name": "Free weights", "description": "Dumbbells, barbells, benches and squat racks." },
+    { "name": "Functional / cross-training area", "description": "Kettlebells, battle ropes, boxes and open turf." },
+    { "name": "Lockers", "description": "Day-use lockers for members (bring your own lock)." },
+    { "name": "Showers & changing rooms", "description": "Separate changing rooms with showers." },
+    { "name": "Drinking water", "description": "Filtered drinking water stations on the floor." }
+  ],
+
+  "parking": "Two-wheeler parking is free for members. Car parking is limited - street parking is available nearby.",
+
+  "trainers": [
+    { "name": "Arjun Rao", "speciality": "Strength training & fat loss", "languages": ["English", "Kannada", "Hindi"] },
+    { "name": "Priya Nair", "speciality": "Functional fitness & women's training", "languages": ["English", "Hindi"] },
+    { "name": "Mohammed Imran", "speciality": "Muscle gain & powerlifting basics", "languages": ["English", "Hindi", "Kannada"] },
+    { "name": "Kavya Shetty", "speciality": "Mobility, beginners & cardio conditioning", "languages": ["English", "Kannada"] }
+  ],
+
+  "freeTrial": {
+    "duration": "1 day",
+    "description": "One free day pass to try the gym, with a short orientation from a trainer.",
+    "bring": ["A photo ID", "Sports shoes", "A towel"]
+  },
+
+  "faqs": [
+    { "q": "Is there a joining fee?", "a": "Yes, a one-time joining fee of ₹500 applies to all plans." },
+    { "q": "Can I pause my membership?", "a": "Quarterly and longer plans include a membership freeze (see plan details)." },
+    { "q": "Is the gym suitable for beginners?", "a": "Yes. Every new member gets a workout orientation, and trainers can guide beginners." },
+    { "q": "What payment methods are accepted?", "a": "UPI, cards and cash at the front desk." },
+    { "q": "Are there separate timings for women?", "a": "No separate timings - the gym is open to everyone during all opening hours, and female trainers are available." }
+  ],
+
+  "languages": ["English", "Hindi", "Hinglish", "Kannada"],
+
+  "escalationText": "I'll pass this to the owner - they'll call you back during opening hours."
+}

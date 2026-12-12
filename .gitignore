@@ -1,0 +1,6 @@
+node_modules
+.env
+data/leads.json
+data/*.tmp
+data/*.corrupt-*
+*.zip

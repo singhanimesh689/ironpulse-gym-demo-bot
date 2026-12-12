@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Leads - Admin</title>
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    .admin { padding: 40px 0 80px; }
+    .login { max-width: 380px; margin: 10vh auto 0; }
+    .login form { display: grid; gap: 12px; }
+    .field { font: inherit; font-size: 16px; color: var(--text); background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; }
+    .field:focus { outline: none; border-color: var(--primary); }
+    .form-error { color: #fca5a5; min-height: 1.4em; margin: 0; font-size: .9rem; }
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 20px; }
+    .toolbar h1 { font-size: 1.6rem; margin: 0 auto 0 0; }
+    .counts { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 20px; }
+    .count { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px 16px; }
+    .count b { font-size: 1.3rem; margin-right: 6px; }
+    .leads-table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+    .leads-table th, .leads-table td { text-align: left; padding: 12px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    .leads-table th { color: var(--muted); font-weight: 600; font-size: .8rem; }
+    .leads-table a { color: var(--accent); text-decoration: none; white-space: nowrap; }
+    .type { font-size: .72rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
+    .type.trial { background: rgba(34,197,94,.15); color: #86efac; }
+    .type.callback { background: rgba(59,130,246,.15); color: #93c5fd; }
+    .session { font-family: ui-monospace, monospace; font-size: .75rem; color: var(--muted); }
+    .empty { text-align: center; padding: 48px 20px; color: var(--muted); }
+    .table-wrap { overflow-x: auto; padding: 0; }
+    @media (max-width: 720px) {
+      .leads-table thead { display: none; }
+      .leads-table tr { display: block; padding: 14px; border-bottom: 1px solid var(--border); }
+      .leads-table td { display: flex; justify-content: space-between; gap: 12px; border: 0; padding: 4px 0; }
+      .leads-table td::before { content: attr(data-label); color: var(--muted); font-size: .8rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="demo-banner" role="note">DEMO - admin view for the AI receptionist demo</div>
+  <main class="container admin">
+    <section class="card login" id="login-view" hidden>
+      <h1>Admin login</h1>
+      <form id="login-form">
+        <label for="password" class="sr-only">Password</label>
+        <input class="field" id="password" type="password" placeholder="Password" autocomplete="current-password" required>
+        <p class="form-error" id="login-error" role="alert"></p>
+        <button class="btn btn-primary" type="submit">Log in</button>
+      </form>
+    </section>
+
+    <section id="leads-view" hidden>
+      <div class="toolbar">
+        <h1>Leads</h1>
+        <button class="btn btn-ghost btn-sm" id="refresh">Refresh</button>
+        <a class="btn btn-ghost btn-sm" href="/api/admin/leads.csv" download>Download CSV</a>
+        <button class="btn btn-ghost btn-sm" id="logout">Log out</button>
+      </div>
+      <div class="counts" id="counts"></div>
+      <div class="card table-wrap" id="leads"></div>
+    </section>
+    <p class="muted small powered" id="powered"></p>
+  </main>
+  <script src="admin.js"></script>
+</body>
+</html>
