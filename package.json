@@ -10,7 +10,8 @@
     "dev": "node --watch server.js",
     "test": "node tests/run-tests.js",
     "test:mock": "node tests/run-tests.js",
-    "test:fakes": "node tests/run-fakes.js"
+    "test:fakes": "node tests/run-fakes.js",
+    "test:whatsapp": "node tests/run-fakes.js whatsapp whatsapp-gemini-fake unconfigured"
   },
   "engines": {
     "node": ">=18"

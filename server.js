@@ -7,6 +7,8 @@ const gym = require('./config/gym.json');
 const sessions = require('./lib/sessions');
 const leads = require('./lib/leads');
 const provider = require('./lib/providers');
+const { runTurn } = require('./lib/chat-core');
+const whatsapp = require('./lib/whatsapp');
 
 const PORT = Number(process.env.PORT) || 3000;
 const MOCK_MODE = provider.mockMode;
@@ -23,6 +25,9 @@ const app = express();
 app.disable('x-powered-by');
 // Behind Render/Railway's proxy set TRUST_PROXY=1 so req.ip is the real client IP.
 if (process.env.TRUST_PROXY) app.set('trust proxy', Number(process.env.TRUST_PROXY) || process.env.TRUST_PROXY);
+// WhatsApp webhook: registered before express.json so it gets the RAW body bytes for the signature check.
+app.post('/webhook/whatsapp', express.raw({ type: () => true, limit: '1mb' }), whatsapp.webhookRoute);
+app.get('/webhook/whatsapp', whatsapp.verifyRoute);
 app.use(express.json({ limit: '10kb' }));
 
 // ---------- simple sliding-window rate limiter (per IP, in memory) ----------
@@ -47,14 +52,23 @@ function rateLimiter({ max, windowMs }) {
 }
 const chatLimiter = rateLimiter({ max: 30, windowMs: 10 * 60 * 1000 });
 const loginLimiter = rateLimiter({ max: 10, windowMs: 10 * 60 * 1000 });
+const simLimiter = rateLimiter({ max: 30, windowMs: 10 * 60 * 1000 });
 
 // ---------- public API ----------
 app.get('/health', (req, res) => res.json({ ok: true, mode: MOCK_MODE ? 'mock' : 'live' }));
 
 app.get('/api/config', (req, res) => {
   const { escalationText, ...pub } = gym; // config holds no secrets; key never leaves the server
-  res.json({ ...pub, mockMode: MOCK_MODE, provider: provider.name, model: provider.model, providerLabel: provider.label });
+  res.json({
+    ...pub, mockMode: MOCK_MODE, provider: provider.name, model: provider.model, providerLabel: provider.label,
+    whatsapp: { enabled: whatsapp.status().enabled, simulator: true },
+  });
 });
+
+// WhatsApp simulator: same handler as the real webhook, replies returned in the response.
+app.get('/whatsapp-demo', (req, res) => res.sendFile(path.join(__dirname, 'public', 'whatsapp-demo.html')));
+app.post('/api/whatsapp-sim', simLimiter, whatsapp.simRoute);
+app.post('/api/whatsapp-sim/reset', whatsapp.simResetRoute);
 
 app.post('/api/chat', chatLimiter, async (req, res) => {
   const { sessionId, message } = req.body || {};
@@ -62,11 +76,7 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
   if (typeof message !== 'string' || !message.trim()) return res.status(400).json({ error: 'Message is empty.' });
   if (message.length > MAX_MESSAGE_CHARS) return res.status(400).json({ error: `Message too long (max ${MAX_MESSAGE_CHARS} characters).` });
 
-  const session = sessions.get(sessionId);
-  session.userTurns = (session.userTurns || 0) + 1;
-  session.lastUserText = message.trim();
-  if (session.busy) return res.status(409).json({ error: 'Please wait for the current reply to finish.' });
-  session.busy = true;
+  if (sessions.get(sessionId).busy) return res.status(409).json({ error: 'Please wait for the current reply to finish.' });
 
   res.writeHead(200, {
     'Content-Type': 'text/event-stream; charset=utf-8',
@@ -80,17 +90,10 @@ app.post('/api/chat', chatLimiter, async (req, res) => {
   res.on('close', () => { if (!res.writableFinished) controller.abort(); });
   const send = (event) => { if (!res.writableEnded && !controller.signal.aborted) res.write(`data: ${JSON.stringify(event)}\n\n`); };
 
-  try {
-    await provider.chat({ session, sessionId, message: message.trim(), send, signal: controller.signal, gym });
-    session.history = sessions.trimHistory(session.history, provider.isTurnStart);
-  } catch (err) {
-    console.error('[chat] unexpected error:', err.message);
-    send({ type: 'error', message: 'Sorry, something went wrong. Please try again.' });
-  } finally {
-    session.busy = false;
-    send({ type: 'done' });
-    res.end();
-  }
+  // runTurn never throws: provider errors arrive as {type:'error'} events.
+  await runTurn({ sessionKey: sessionId, message: message.trim(), channel: 'web', onEvent: send, signal: controller.signal });
+  send({ type: 'done' });
+  res.end();
 });
 
 app.post('/api/chat/reset', (req, res) => {
@@ -172,6 +175,7 @@ app.listen(PORT, () => {
   console.log(`IronPulse demo bot on http://localhost:${PORT}  (admin: /admin)`);
   if (provider.warning) console.warn(`WARNING: ${provider.warning}`);
   console.log(provider.describe());
+  console.log(whatsapp.describe());
   console.log(leads.USE_MONGO ? 'Leads storage: MongoDB' : 'Leads storage: file ' + leads.LEADS_FILE + ' (ephemeral on Render free tier)');
   if (!process.env.ADMIN_PASSWORD || ADMIN_PASSWORD === 'demo123') console.warn('WARNING: default admin password "demo123" in use - set ADMIN_PASSWORD before deploying.');
 });

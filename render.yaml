@@ -23,3 +23,15 @@ services:
         sync: false
       - key: GEMINI_API_KEY
         sync: false
+      - key: WHATSAPP_TOKEN
+        sync: false
+      - key: WHATSAPP_PHONE_NUMBER_ID
+        sync: false
+      - key: WHATSAPP_VERIFY_TOKEN
+        sync: false
+      - key: WHATSAPP_APP_SECRET
+        sync: false
+      - key: WHATSAPP_API_VERSION
+        value: v26.0
+      - key: WHATSAPP_MARK_READ
+        value: "1"

@@ -19,6 +19,7 @@ function summarize(body, headers, model) {
   return {
     model,
     systemInstructionText: partsOf(body.systemInstruction).map((p) => p.text || '').join('').length,
+    whatsappNote: /replying inside WhatsApp/.test(partsOf(body.systemInstruction).map((p) => p.text || '').join('')),
     functionDeclarations: decls.map((d) => d.name),
     usesParametersJsonSchema: decls.length > 0 && decls.every((d) => d.parametersJsonSchema && d.parametersJsonSchema.type === 'object'),
     maxOutputTokens: gen.maxOutputTokens,

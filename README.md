@@ -128,13 +128,114 @@ Restart the server after editing. Remove the demo banners in `public/index.html`
 ## Admin page
 
 `/admin` → log in with `ADMIN_PASSWORD`. Shows all leads newest first (time in IST, trial/callback, name, phone with
-tap-to-call link, slot, goal, language, session), with counts, refresh, CSV download and logout.
+tap-to-call link, slot, goal, language, session), plus a Source badge (Web / WhatsApp) and the WhatsApp number when it
+differs from the phone given, with counts, refresh, CSV download (includes `source` and `contact` columns) and logout.
+Leads saved before the WhatsApp channel existed show as Web.
 Login uses an HttpOnly, SameSite=Strict cookie holding an HMAC-signed token that expires after 8 hours.
+
+## WhatsApp channel
+
+The same receptionist can answer on WhatsApp through the official **Meta WhatsApp Cloud API** (Graph API **v26.0**;
+set `WHATSAPP_API_VERSION` to change it, v25.0 is also supported).
+
+**Architecture.** Meta POSTs each incoming message to `/webhook/whatsapp`. The server checks the
+`X-Hub-Signature-256` HMAC against the raw body, answers `200` straight away, then processes the message in the
+background: duplicates (Meta retries) are dropped, each sender's messages run one after another, and the text goes
+through `runTurn()` in `lib/chat-core.js`, the same provider + booking-tool logic as the web chat (including the
+confirmation gate). The reply is converted to WhatsApp formatting, split under the 4096-char limit, and sent with
+`POST https://graph.facebook.com/v26.0/{phone-number-id}/messages`. A first "hi" gets the greeting with three reply
+buttons (Book free trial / Plans & prices / Talk to owner) instead of a model call. Sessions are keyed `wa:<number>`,
+and leads get `source: "whatsapp"` and `contact: "<number>"`. Images, voice notes and other message types get
+"I can only read text messages for now". Limits: 500 chars per message (longer is truncated) and 20 messages per
+10 minutes per sender.
+
+**Simulator.** `/whatsapp-demo` is a phone-style preview that calls `POST /api/whatsapp-sim`. That endpoint runs the
+exact same handler as the webhook but returns the outbound messages in the HTTP response instead of calling Meta, so
+formatting, splitting, buttons and sessions all match. It works without any `WHATSAPP_*` variable (sessions
+`wa:sim:<digits>`, 30 requests / 10 min per IP), and its leads also have `source: "whatsapp"`.
+
+| Variable | Required | What it is |
+|---|---|---|
+| `WHATSAPP_TOKEN` | yes (secret) | Access token (temporary from API Setup, or a permanent System User token) |
+| `WHATSAPP_PHONE_NUMBER_ID` | yes | Phone number ID from WhatsApp > API Setup |
+| `WHATSAPP_VERIFY_TOKEN` | yes | Any random string you choose; the same value goes into Meta's webhook config |
+| `WHATSAPP_APP_SECRET` | strongly recommended (secret) | App Secret, used to verify webhook signatures. If it's not set, signatures are not checked and a warning is logged |
+| `WHATSAPP_API_VERSION` | no | Default `v26.0` |
+| `WHATSAPP_MARK_READ` | no | `1` (default) marks incoming messages as read; `0` turns this off |
+| `GRAPH_API_BASE` | tests only | Points sends at `tests/fake-graph.js` |
+
+`/api/config` returns `whatsapp: { enabled, simulator: true }` (no secrets), and the boot log prints the WhatsApp status
+or the names of the missing variables. Without the token and phone number ID, `POST /webhook/whatsapp` returns 503
+with a JSON error naming them.
+
+### Local testing
+
+- **Simulator:** `npm start`, open http://localhost:3000/whatsapp-demo, say hi.
+- **curl against the real webhook** (with the fake Graph API so nothing is sent to Meta):
+
+```bash
+node tests/fake-graph.js    # terminal 1 (port 4012)
+WHATSAPP_TOKEN=t WHATSAPP_PHONE_NUMBER_ID=123 WHATSAPP_VERIFY_TOKEN=myverify WHATSAPP_APP_SECRET=secret \
+  GRAPH_API_BASE=http://localhost:4012 npm start                 # terminal 2
+
+# verification handshake -> prints 42
+curl "http://localhost:3000/webhook/whatsapp?hub.mode=subscribe&hub.verify_token=myverify&hub.challenge=42"
+
+# signed message
+body='{"object":"whatsapp_business_account","entry":[{"id":"1","changes":[{"field":"messages","value":{"messaging_product":"whatsapp","metadata":{"display_phone_number":"15550001111","phone_number_id":"123"},"contacts":[{"profile":{"name":"Test"},"wa_id":"919876543210"}],"messages":[{"from":"919876543210","id":"wamid.TEST1","timestamp":"1","type":"text","text":{"body":"What are your timings?"}}]}}]}]}'
+sig=$(echo -n "$body" | openssl dgst -sha256 -hmac secret | sed 's/^.* //')
+curl -X POST http://localhost:3000/webhook/whatsapp -H "Content-Type: application/json" \
+  -H "X-Hub-Signature-256: sha256=$sig" -d "$body"
+curl http://localhost:4012/sent   # the reply the bot "sent"
+```
+
+### Meta setup, step by step
+
+1. Go to https://developers.facebook.com, **create an app** (type **Business**).
+2. **Add the WhatsApp product** to the app.
+3. **WhatsApp > API Setup:** note the temporary test phone number, copy the **Phone number ID**, then add up to 5
+   recipient numbers and verify them (only these can message the test number).
+4. **Token:** the temporary access token on that page expires after about 24 hours. For a permanent one, go to
+   **Business Settings > System users**, create a System User, assign it the app and the WhatsApp account with full
+   control, and generate a token with the `whatsapp_business_messaging` and `whatsapp_business_management` permissions.
+5. **App settings > Basic:** copy the **App Secret** into `WHATSAPP_APP_SECRET`.
+6. Put `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_VERIFY_TOKEN` (any random string you choose) and
+   `WHATSAPP_APP_SECRET` into the Render environment and redeploy.
+7. **WhatsApp > Configuration:** Callback URL `https://ironpulse-gym-demo.onrender.com/webhook/whatsapp`, Verify token =
+   the same string, click **Verify and save**, then **subscribe to the `messages` webhook field**.
+8. Send a WhatsApp message from a verified recipient number to the test number. The bot should reply.
+9. **Going live for a real client:** add a real business phone number, complete business verification, get the display
+   name approved, and add a payment method to the WhatsApp Business Account (Meta may block service messages without
+   one). Message templates are only needed to message users outside the 24-hour customer service window.
+
+Note: free Render instances sleep, so the first webhook after a pause may be slow. Meta then retries, and the
+duplicate check handles that. For real clients, consider a paid always-on instance or an uptime pinger.
+
+### WhatsApp costs
+
+- Meta charges only for messages **from the business to the user**, per delivered message, by category and country;
+  user-to-business messages are free.
+- Replies inside the 24-hour customer service window opened by the user are **"service"** messages.
+- As of 1 Oct 2026, Meta gives **1,000 free service messages per business phone number per month**, then charges per
+  delivered service message. In India the rate is **INR 0.115 per delivered service message** (Marketing INR 0.8631,
+  utility and authentication INR 0.115). There are no volume tiers for service messages.
+- Replies within a free-entry-point window (e.g. Click-to-WhatsApp ads, up to 7 days) are free.
+- Rates change: Meta announced an update effective 1 Jan 2027 (the INR card has no change for India in INR).
+  **Check the live rate card.**
+- A solution provider (BSP) may add its own fees.
+
+**Worked example:** a 6-turn chat = 6 service messages from the bot (plus the AI cost from the cost section below).
+Outside the free quota that's about INR 0.69 (6 x 0.115). In practice it's INR 0 for the first 1,000 bot messages a
+month per number, so about 160+ such conversations a month carry no Meta fees.
+
+Sources: Meta pricing page https://developers.facebook.com/docs/whatsapp/pricing ,
+Meta INR rate card (Gupshup-hosted copy of Meta's INR card) https://www.gupshup.ai/resources/wp-content/uploads/2026/11/INR_Oct2026.pdf ,
+Mint article https://www.livemint.com/technology/whatsapp-business-platform-gets-costlier-from-today-what-indian-businesses-need-to-know-about-new-messaging-charges-11790836512655.html
 
 ## Project structure
 
 ```
-server.js              Express app: API, SSE chat, admin auth, static files
+server.js              Express app: API, SSE chat, WhatsApp routes, admin auth, static files
 config/gym.json        All gym data (edit this to re-skin)
 lib/providers/index.js Picks the provider from env; common interface for server.js
 lib/providers/gemini.js  Gemini streaming + tool loop (@google/genai)
@@ -144,11 +245,16 @@ lib/tools.js           Tool definitions (neutral JSON schema), validation + savi
 lib/prompt.js          System prompt built from config (shared by all providers)
 lib/leads.js           Lead storage (JSON file, or MongoDB when MONGODB_URI is set) + phone validation + CSV
 lib/sessions.js        In-memory chat sessions (TTL, caps, safe history trimming)
-public/                index.html, styles.css, app.js, admin.html, admin.js
+lib/chat-core.js       Channel-neutral runTurn() shared by the web chat and WhatsApp
+lib/whatsapp.js        WhatsApp channel: webhook verify/signature, parsing, dedupe, rate limit, greeting buttons, Graph sends, simulator
+lib/whatsapp-format.js Markdown -> WhatsApp formatting + splitting long replies
+public/                index.html, styles.css, app.js, admin.html, admin.js, whatsapp-demo.html/.js (simulator)
 tests/run-tests.js     End-to-end tests against a running server
+tests/run-whatsapp-tests.js  WhatsApp webhook + simulator tests (needs tests/fake-graph.js)
 tests/fake-anthropic.js  Fake Anthropic API to test the Claude path offline
 tests/fake-gemini.js   Fake Gemini API to test the Gemini path offline
-tests/run-fakes.js     Spawns fakes + app per provider and runs the tests (npm run test:fakes)
+tests/fake-graph.js    Fake Graph API (WhatsApp send endpoint) to test the WhatsApp channel offline
+tests/run-fakes.js     Spawns fakes + app per run and runs the tests (npm run test:fakes)
 data/leads.json        Created on first lead (git-ignored)
 ```
 
@@ -157,11 +263,20 @@ data/leads.json        Created on first lead (git-ignored)
 Everything in one command (no real keys needed, nothing is sent to Google or Anthropic):
 
 ```bash
-npm run test:fakes     # mock, claude-fake and gemini-fake runs on ports 5101-5106 (FAKES_BASE_PORT=5100 to move them)
+npm run test:fakes     # all 6 runs on ports 5101-5118 (FAKES_BASE_PORT=5100 to move them)
+npm run test:whatsapp  # only the 3 WhatsApp runs
 ```
 
-It starts each fake API server and a fresh app with a temp `LEADS_FILE`, runs `tests/run-tests.js`, then shuts
-everything down; exits non-zero if any run fails. Real keys from your shell or `.env` are blanked for the app under test.
+Runs: `mock`, `claude-fake`, `gemini-fake` (web chat, `tests/run-tests.js`), then `whatsapp` (mock provider) and
+`whatsapp-gemini-fake` (webhook + simulator against `tests/fake-graph.js`, `tests/run-whatsapp-tests.js`) and
+`unconfigured` (no `WHATSAPP_*`: webhook returns 503, simulator still works). Each run starts its fake servers and a
+fresh app with a temp `LEADS_FILE`, then shuts everything down; exits non-zero if any run fails. Real keys, WhatsApp
+variables and `MONGODB_URI` from your shell or `.env` are blanked for the app under test.
+
+The WhatsApp tests cover: the verify handshake, signed/unsigned/badly signed webhooks, status webhooks, duplicate
+message ids, a full booking over webhook payloads (lead has `source: "whatsapp"` + the number), greeting buttons and
+button replies, image messages, retry after Graph 500s, BSUID-only senders, the simulator, and unit checks of
+`lib/whatsapp-format.js`.
 
 Manually, against a server you started yourself (`npm test` = `npm run test:mock`, the default):
 

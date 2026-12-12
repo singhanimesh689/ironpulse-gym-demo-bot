@@ -117,6 +117,9 @@ p { margin: 0 0 1em; }
 .contact-list li { display: flex; justify-content: space-between; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
 .contact-list a { color: var(--accent); text-decoration: none; }
 
+.wa-card { margin-top: 20px; padding: 14px 16px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); }
+.wa-card p { margin: 4px 0 0; }
+.wa-card a, .footer a { color: var(--accent); }
 .footer { border-top: 1px solid var(--border); padding: 32px 0 110px; text-align: center; }
 .footer p { margin: 4px 0; }
 

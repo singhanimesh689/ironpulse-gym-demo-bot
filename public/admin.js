@@ -24,14 +24,22 @@
       $('#leads').innerHTML = '<div class="empty"><p><strong>No leads yet.</strong></p><p>Book a free trial in the chat widget on the home page and it will show up here.</p></div>';
       return;
     }
+    // WhatsApp number/BSUID, shown only when it differs from the phone the user gave.
+    const contactLine = (l) => {
+      const c = String(l.contact || '');
+      const digits = c.replace(/\D/g, '');
+      if (!c || (l.phone && digits.endsWith(String(l.phone)))) return '';
+      return `<span class="contact" title="WhatsApp contact">WA: ${esc(c)}</span>`;
+    };
     const cell = (label, html) => `<td data-label="${label}">${html || '<span class="muted">-</span>'}</td>`;
     $('#leads').innerHTML = `<table class="leads-table">
-      <thead><tr><th>Time</th><th>Type</th><th>Name</th><th>Phone</th><th>Slot</th><th>Goal / topic</th><th>Language</th><th>Session</th></tr></thead>
+      <thead><tr><th>Time</th><th>Type</th><th>Source</th><th>Name</th><th>Phone / contact</th><th>Slot</th><th>Goal / topic</th><th>Language</th><th>Session</th></tr></thead>
       <tbody>${leads.map((l) => `<tr>
         ${cell('Time', esc(ist(l.createdAt)))}
         ${cell('Type', `<span class="type ${l.type === 'callback' ? 'callback' : 'trial'}">${l.type === 'callback' ? 'Callback' : 'Trial'}</span>`)}
+        ${cell('Source', l.source === 'whatsapp' ? '<span class="src whatsapp">WhatsApp</span>' : '<span class="src">Web</span>')}
         ${cell('Name', esc(l.name))}
-        ${cell('Phone', l.phone ? `<a href="tel:+91${esc(String(l.phone).replace(/\D/g, ''))}">${esc(l.phone)}</a>` : '')}
+        ${cell('Phone', (l.phone ? `<a href="tel:+91${esc(String(l.phone).replace(/\D/g, ''))}">${esc(l.phone)}</a>` : '') + contactLine(l))}
         ${cell('Slot', esc(l.preferredSlot))}
         ${cell('Goal', esc(l.goal))}
         ${cell('Language', esc(l.language))}
