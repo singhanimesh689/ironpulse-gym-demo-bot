@@ -76,6 +76,8 @@ function unitChecks() {
   check('goalProgress fat loss: heavier than start -> 0%, not reached', gpr(fl, 88).pct === 0 && !gpr(fl, 88).reached && gpr(fl, 88).toGoKg === 14);
   check('goalProgress muscle gain: toward a HIGHER weight', gpr(mg).toGoKg === 3.5 && gpr(mg).pct === 50 && gpr(mg, 78).reached && gpr(mg, 78).pastByKg === 3 && gpr(mg, 66).pct === 0);
   const seeded = members.buildSeed(t);
+  check('m1 not checked in today: last visit yesterday, 13-day streak still alive', !sums[0].checkedInToday && sums[0].daysSinceLastVisit === 1 && sums[0].streak === 13, JSON.stringify(sums[0]).slice(0, 200));
+  check('another member is checked in today', sums.some((x) => x.checkedInToday));
   check('m1 is the fat-loss headline member (86 -> 79.6, goal 74, 10+ streak, fee not overdue)', seeded[0].goal.type === 'fat loss' && seeded[0].goal.currentWeightKg === 79.6 && seeded[0].goal.goalWeightKg === 74
     && sums[0].streak >= 10 && sums[0].fee.status !== 'overdue' && seeded[0].weightHistory[0].kg > seeded[0].weightHistory[seeded[0].weightHistory.length - 1].kg);
   check('a muscle-gain member is still in the list', seeded.filter((x) => x.goal.type === 'muscle gain').length >= 2);
@@ -134,6 +136,7 @@ async function apiChecks() {
   check('GET /api/members -> 200, demo flag, 8 members', r.status === 200 && r.body.demo === true && /fictional/i.test(r.body.notice) && list.length === 8, r.status);
   check('list "today" matches (relative seed)', r.body.today === t, `${r.body.today} vs ${t}`);
   const k = r.body.kpis || {};
+  check('KPI checked in today = 1 (m6 yes, m1 not yet)', k.checkedInToday === 1 && list.find((m) => m.id === 'm6').checkedInToday && !list.find((m) => m.id === 'm1').checkedInToday, JSON.stringify(k));
   check('KPIs present', ['activeMembers', 'checkedInToday', 'feesOverdueCount', 'feesOverdueAmount', 'inactive7', 'avgVisitsPerWeek'].every((x) => typeof k[x] === 'number') && k.activeMembers === 8 && k.feesOverdueCount === 2 && k.feesOverdueAmount === 3600, JSON.stringify(k));
   check('summary rows have fee status, streak, weight progress, last14', list.every((m) => m.fee && m.fee.status && typeof m.streak === 'number' && typeof m.weight.progressPct === 'number' && m.last14.length === 14));
 
@@ -151,8 +154,11 @@ async function apiChecks() {
   r = await post('/api/members/m4/checkin');
   const r2 = await post('/api/members/m4/checkin');
   check('check-in: first records, second same day is "already"', r.status === 200 && r.body.already === false && r.body.streak === 1 && r2.body.already === true, JSON.stringify([r.body, r2.body]));
+  r = await post('/api/members/m6/checkin');
+  check('seeded member already in today (m6) -> already', r.body.already === true && r.body.streak >= 1, JSON.stringify(r.body));
   r = await post('/api/members/m1/checkin');
-  check('seeded member already in today -> already', r.body.already === true && r.body.streak >= 14, JSON.stringify(r.body));
+  const m1After = (await get('/api/members/m1')).body.member;
+  check('m1 check-in extends the streak ending yesterday: 13 -> 14', r.body.already === false && r.body.streak === 14 && m1After.checkedInToday && m1After.daysSinceLastVisit === 0, JSON.stringify(r.body));
 
   // weight
   for (const [bad, label] of [[10, '10'], [301, '301'], ['abc', '"abc"'], [null, 'null'], [undefined, 'missing']]) {
@@ -256,7 +262,7 @@ async function chatChecks() {
   const m3 = (await get('/api/members/m3')).body.member;
   check('chat weight log visible in the API (shared store)', m3.goal.currentWeightKg === 78.5 && m3.weightHistory[m3.weightHistory.length - 1].kg === 78.5, m3.goal.currentWeightKg);
   s = await sim('m2', { text: 'check in' });
-  check('check in -> recorded, streak 12', /Checked in/.test(s.text) && s.text.includes('12 days'), s.text);
+  check('check in -> recorded, 12-day streak', /Checked in/.test(s.text) && s.text.includes('12-day streak'), s.text);
   s = await sim('m2', { text: "I'm at the gym" });
   check('second check-in same day -> already checked in', /already checked in/i.test(s.text), s.text);
   check('chat check-in visible on the owner API', (await get('/api/members/m2')).body.member.checkedInToday === true);
@@ -267,7 +273,9 @@ async function chatChecks() {
   s = await sim('m2', { text: 'my goal' });
   check('my goal -> goal weight + target date', s.text.includes('62 kg') && s.text.includes('4 sessions/week'), s.text);
   s = await sim('m1', { text: 'streak' }, '+91 90000 00004');
-  check('attendance/streak -> streak + visits', /14 days/.test(s.text) && /This month/.test(s.text), s.text);
+  check('m1 streak before check-in -> 13 days, last visit 1 day ago', /13 days/.test(s.text) && /1 day ago/.test(s.text) && /This month/.test(s.text), s.text);
+  s = await sim('m1', { text: 'check in' }, '+91 90000 00004');
+  check('headline: m1 "check in" -> 14-day streak', /Checked in/.test(s.text) && s.text.includes('14-day streak'), s.text);
   s = await sim('m2', { text: 'tell me a joke about cricket' });
   check('unmatched -> member help (not AI)', /didn't get that/.test(s.text) && s.messages[0].type === 'buttons', s.text);
   s = await sim('m99', { text: 'help' });
