@@ -2,6 +2,8 @@
   "botName": "Pulse",
   "builderCredit": "Animesh Singh",
   "greeting": "Hi! 👋 I'm Pulse, the AI receptionist of IronPulse Fitness. Ask me about plans, timings, trainers - or book a free trial. I can chat in English, Hindi, Hinglish or Kannada.",
+  "greetingHi": "नमस्ते! 👋 मैं Pulse हूँ, IronPulse Fitness का AI रिसेप्शनिस्ट। प्लान, टाइमिंग, ट्रेनर के बारे में पूछिए - या फ्री ट्रायल बुक कीजिए। मैं हिंदी, English, Hinglish और ಕನ್ನಡ में बात कर सकता हूँ।",
+  "greetingHinglish": "Namaste! 👋 Main Pulse hoon, IronPulse Fitness ka AI receptionist. Plans, timings, trainers ke baare mein poochiye - ya free trial book kariye. Main Hindi, English, Hinglish aur Kannada mein baat kar sakta hoon.",
 
   "gym": {
     "name": "IronPulse Fitness",

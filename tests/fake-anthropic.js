@@ -16,6 +16,7 @@ function summarize(body, headers) {
     max_tokens: body.max_tokens,
     output_config: body.output_config,
     hasSystem: Array.isArray(body.system) ? body.system.length > 0 : !!body.system,
+    languageRule: /Hinglish in Roman script/.test(JSON.stringify(body.system || '')),
     systemCacheControl: Array.isArray(body.system) ? body.system[0] && body.system[0].cache_control : undefined,
     toolNames: (body.tools || []).map((t) => t.name),
     messageCount: msgs.length,

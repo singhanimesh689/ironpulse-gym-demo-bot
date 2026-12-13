@@ -279,6 +279,33 @@ async function configured() {
   check('(j) sim lead has source whatsapp + contact number', leadJ && leadJ.source === 'whatsapp' && leadJ.contact === simDigits, JSON.stringify(leadJ || null));
   const dupSim = await sim(simFrom, { text: 'What are your timings?' });
   check('(j) simulator never touches the fake Graph', (await sentTo(simDigits)).length === 0 && dupSim.status === 200);
+  await languageChecks(mock);
+}
+
+// (l) Hindi / Hinglish: greeting, buttons, fallback and the live-AI keyword fallback all follow the user's language.
+async function languageChecks(mock) {
+  console.log('\n-- (l) languages --');
+  const DEV = /[\u0900-\u097F]/;
+  const titles = (m) => (m && m.buttons ? m.buttons.map((b) => b.title) : []);
+  let s = await sim('+91 98765 33301', { text: 'नमस्ते' });
+  check('(l) Devanagari greeting -> Hindi greeting + Hindi button titles', s.messages[0] && s.messages[0].type === 'buttons' && s.text.includes('मैं Pulse हूँ') && titles(s.messages[0]).join() === 'फ्री ट्रायल बुक,प्लान और फीस,मालिक से बात', JSON.stringify(s.messages));
+  s = await sim('+91 98765 33302', { text: 'namaste bhai' });
+  check('(l) Hinglish greeting -> Hinglish greeting + buttons (<= 20 chars)', s.messages[0] && s.messages[0].type === 'buttons' && s.text.includes('Main Pulse hoon') && !DEV.test(s.text) && titles(s.messages[0]).every((x) => x.length <= 20) && titles(s.messages[0])[1] === 'Plans aur fees', JSON.stringify(s.messages));
+  if (mock) {
+    s = await sim('+91 98765 33302', { buttonId: 'btn_plans' });
+    check('(l) button tap after Hinglish greeting -> plans in Hinglish', s.text.includes('hamare membership plans') && s.text.includes('1,800'), s.text);
+    s = await sim('+91 98765 33302', { text: 'kuch bhi random' });
+    check('(l) unmatched Hinglish -> Hinglish fallback WITH Hinglish buttons', s.messages[0] && s.messages[0].type === 'buttons' && s.text.includes('Iska pakka jawab') && titles(s.messages[0])[0] === 'Free trial chahiye', JSON.stringify(s.messages));
+    s = await sim('+91 98765 33301', { text: 'जिम कब खुलता है?' });
+    check('(l) Devanagari timings -> Devanagari reply', s.messages[0].type === 'text' && s.text.includes('जिम का समय') && s.text.includes('5:30 AM'), s.text);
+  } else {
+    s = await sim('+91 98765 33302', { text: 'FAKE_429 gym kab khulta hai' });
+    check('(l) live AI rate limited -> keyword timings reply in Hinglish', s.text.includes('Gym ki timings') && s.text.includes('5:30 AM'), s.text);
+    s = await sim('+91 98765 33301', { text: 'FAKE_429 फीस कितनी है' });
+    check('(l) live AI rate limited -> keyword fees reply in Devanagari', s.text.includes('हमारे मेंबरशिप प्लान') && s.text.includes('1,800'), s.text);
+    s = await sim('+91 98765 33302', { text: 'FAKE_429 kuch bhi random' });
+    check('(l) live AI rate limited + unmatched -> Hinglish error WITH Hinglish buttons', s.messages[0] && s.messages[0].type === 'buttons' && /rate limited hai/.test(s.text) && titles(s.messages[0])[0] === 'Free trial chahiye', JSON.stringify(s.messages));
+  }
 }
 
 (async () => {

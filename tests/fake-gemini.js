@@ -19,6 +19,7 @@ function summarize(body, headers, model) {
   return {
     model,
     systemInstructionText: partsOf(body.systemInstruction).map((p) => p.text || '').join('').length,
+    languageRule: /Hinglish in Roman script/.test(partsOf(body.systemInstruction).map((p) => p.text || '').join('')),
     whatsappNote: /replying inside WhatsApp/.test(partsOf(body.systemInstruction).map((p) => p.text || '').join('')),
     functionDeclarations: decls.map((d) => d.name),
     usesParametersJsonSchema: decls.length > 0 && decls.every((d) => d.parametersJsonSchema && d.parametersJsonSchema.type === 'object'),
@@ -85,6 +86,12 @@ const server = http.createServer((req, res) => {
       }
       lastRequest = summarize(body, req.headers, decodeURIComponent(m[1]));
       console.log('[fake-gemini]', JSON.stringify(lastRequest));
+      const contents = Array.isArray(body.contents) ? body.contents : [];
+      if (partsOf(contents[contents.length - 1]).some((p) => /FAKE_429/.test(p.text || ''))) {
+        // Lets tests exercise the keyword fallback when the live AI is rate limited.
+        res.writeHead(429, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({ error: { code: 429, message: 'Resource exhausted (fake)', status: 'RESOURCE_EXHAUSTED' } }));
+      }
       streamResponse(res, body);
     });
     return;

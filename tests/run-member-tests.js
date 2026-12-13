@@ -5,6 +5,7 @@
 // Budget: <= 25 calls to /api/whatsapp-sim (the simulator allows 30 per IP per 10 minutes).
 const members = require('../lib/members');
 const bot = require('../lib/member-bot');
+const { detectLang } = require('../lib/lang');
 
 const BASE = (process.env.BASE_URL || 'http://localhost:3000').replace(/\/$/, '');
 const FAKE = (process.env.FAKE_URL || '').replace(/\/$/, '');
@@ -124,6 +125,97 @@ function unitChecks() {
   check('reply(help) has 3 buttons <= 20 chars', bot.reply(m, 'help').buttons.length === 3 && bot.BUTTONS.every((b) => b.title.length <= 20));
   check('reply(weight out of range) does not change data', /between 20 and 300/.test(bot.reply(m, 'weight 500').text) && m.goal.currentWeightKg === 74.8);
   check('reply(unmatched) -> member help, not null', /didn't get that/.test(bot.reply(m, 'blah blah').text));
+  langChecks(t);
+}
+
+// ---------- unit: Hindi / Hinglish / Devanagari (pure, date-independent: workout days are passed explicitly) ----------
+function langChecks(t) {
+  console.log('\n-- unit: member-bot languages --');
+  const DEV = /[\u0900-\u097F]/;
+  const langs = { 'aaj ka workout': 'hinglish', 'fees kab due hai': 'hinglish', 'weight 78 log karo': 'hinglish', 'aaj aa gaya': 'hinglish', 'mera goal kya hai': 'hinglish',
+    'आज का वर्कआउट': 'hi', 'वजन 78': 'hi', 'फीस कब देनी है': 'hi', "today's workout": 'en', 'my diet': 'en', 'check in': 'en', 'log weight 78': 'en', 'what is the capital of france': 'en' };
+  const badLang = Object.entries(langs).filter(([q, want]) => detectLang(q) !== want).map(([q, want]) => `${q}=>${detectLang(q)} (want ${want})`);
+  check(`detectLang: ${Object.keys(langs).length} phrases (en / hinglish / hi)`, !badLang.length, badLang.join('; '));
+
+  const phrases = {
+    workout: ['aaj ka workout', 'gym mein kya karu', 'aaj leg day hai kya', 'आज का वर्कआउट', 'आज क्या करना है'],
+    diet: ['aaj kya khana hai', 'kya khau', 'paani kitna peena hai', 'मेरा डाइट प्लान', 'मुझे क्या खाना चाहिए'],
+    progress: ['meri progress dikhao', 'kitna wajan kam hua', 'मेरी प्रोग्रेस', 'मैंने कितना वजन घटाया'],
+    weight: ['weight 78 log karo', 'mera wajan 78', '78 kg likh do', 'वजन 78', 'वज़न ७८ दर्ज करो', 'mera weight kitna hai'],
+    checkin: ['aaj aa gaya', 'main gym aa gayi', 'check in kar do', 'मैं जिम आ गया', 'हाज़िरी लगा दो'],
+    fee: ['fees kitni hai', 'fees kab due hai', 'fees bharni hai', 'फीस कब देनी है', 'मेरी फीस कितनी है'],
+    goal: ['mera goal kya hai', 'target weight kitna hai', 'मेरा लक्ष्य', 'मेरा गोल क्या है'],
+    attendance: ['meri streak kitni hai', 'attendance dikhao', 'is mahine kitni baar aaya', 'मेरी स्ट्रीक', 'मेरी हाज़िरी'],
+    help: ['madad chahiye', 'kya kya kar sakte ho', 'namaste ji', 'मदद', 'नमस्ते'],
+  };
+  const miss = Object.entries(phrases).flatMap(([want, qs]) => qs.filter((q) => bot.matchIntent(q) !== want).map((q) => `${q}=>${bot.matchIntent(q)} (want ${want})`));
+  check(`matchIntent: ${Object.values(phrases).flat().length} Hinglish + Devanagari phrases, every intent`, !miss.length, miss.join('; '));
+
+  // Every intent replies in the asker's language and script, with the same underlying facts.
+  const fresh = () => members.buildSeed(t)[0]; // m1: 79.6 kg, goal 74, 13-day streak ending yesterday
+  const say = (q, day = t) => bot.reply(fresh(), q, day);
+  const monday = members.addDays(t, -members.weekdayIndex(t)); // a training day for m1
+  const sunday = members.addDays(monday, 6); // m1's rest day
+  const m1 = fresh();
+  const amt = members.fmtMoney(m1.fee.amount);
+  const due = members.fmtDate(m1.fee.dueDate);
+  const cases = [
+    ['hinglish', 'workout', 'aaj ka workout', ['Aapka aaj ka workout (Monday)', 'Barbell bench press: 4 x 6-8', 'aa gaya'], monday],
+    ['hi', 'workout', 'आज का वर्कआउट', ['आज का वर्कआउट (सोमवार)', 'Barbell bench press: 4 x 6-8', 'जिम पहुँचकर'], monday],
+    ['hinglish', 'workout', 'aaj ka workout', ['(Sunday)', 'Aaj gym session nahi hai', 'Agla workout: Monday'], sunday],
+    ['hi', 'workout', 'आज का वर्कआउट', ['(रविवार)', 'आज जिम सेशन नहीं है', 'अगला: सोमवार'], sunday],
+    ['hinglish', 'diet', 'aaj kya khana hai', [`${m1.dietPlan.kcal} kcal`, 'Roz ka target', `protein ${m1.dietPlan.proteinG} g`]],
+    ['hi', 'diet', 'मेरा डाइट प्लान', [`${m1.dietPlan.kcal} kcal`, 'रोज़ का लक्ष्य', `प्रोटीन ${m1.dietPlan.proteinG} g`]],
+    ['hinglish', 'progress', 'meri progress dikhao', ['Aapki progress', '86 kg → *79.6 kg*', '(goal 74 kg)', 'Streak: 13 din']],
+    ['hi', 'progress', 'मेरी प्रोग्रेस', ['आपकी प्रोग्रेस', '*79.6 kg*', '(लक्ष्य 74 kg)', 'स्ट्रीक: 13 दिन']],
+    ['hinglish', 'weight', 'weight 78 log karo', ['*78 kg* log ho gaya', 'pichhle 79.6 kg se -1.6 kg', '74 kg ke goal tak 4 kg baaki']],
+    ['hi', 'weight', 'वज़न ७८', ['*78 kg* दर्ज हो गया', 'पिछले 79.6 kg से -1.6 kg', '74 kg के लक्ष्य तक 4 kg बाकी']],
+    ['hinglish', 'weight', 'mera weight kitna hai', ['Aapka abhi ka weight *79.6 kg* hai']],
+    ['hinglish', 'checkin', 'aaj aa gaya', ['Check-in ho gaya', '14 din ki streak']],
+    ['hi', 'checkin', 'मैं जिम आ गया', ['चेक-इन हो गया', '14 दिन की स्ट्रीक']],
+    ['hinglish', 'fee', 'fees kitni hai', ['*Membership fees*', `*${amt}*`, `Agli due date: *${due}*`]],
+    ['hi', 'fee', 'फीस कब देनी है', ['मेंबरशिप फीस', `*${amt}*`, `अगली देय तारीख: *${due}*`]],
+    ['hinglish', 'goal', 'mera goal kya hai', ['Aapka goal: fat loss', 'Goal weight: *74 kg* (abhi 79.6 kg)']],
+    ['hi', 'goal', 'मेरा लक्ष्य', ['फैट लॉस', 'लक्ष्य वजन: *74 kg* (अभी 79.6 kg)']],
+    ['hinglish', 'attendance', 'meri streak kitni hai', ['Aapki attendance', 'Abhi ki streak: *13 din*', '(1 din pehle)']],
+    ['hi', 'attendance', 'मेरी हाज़िरी', ['आपकी हाज़िरी', 'मौजूदा स्ट्रीक: *13 दिन*', '(1 दिन पहले)']],
+    ['hinglish', 'help', 'madad chahiye', ['Namaste Rahul', 'aaj ka workout']],
+    ['hi', 'help', 'मदद', ['नमस्ते Rahul', 'आज का वर्कआउट']],
+  ];
+  for (const [lang, intent, q, want, day] of cases) {
+    const r = say(q, day);
+    const script = lang === 'hi' ? DEV.test(r.text) : !DEV.test(r.text);
+    const missing = want.filter((w) => !r.text.includes(w));
+    check(`${lang} "${q}"${day ? ` (${members.todaysWorkout(m1, day).day})` : ''} -> ${intent} reply in ${lang}`, r.intent === intent && r.lang === lang && script && !missing.length, `${r.intent}/${r.lang} missing ${JSON.stringify(missing)}: ${r.text}`);
+  }
+  const en = say("today's workout", monday);
+  check('English stays English', en.lang === 'en' && en.text.includes("Today's workout (Monday)") && !/Aapka/.test(en.text), en.text);
+
+  // Fallback: localized text + localized buttons (titles <= 20 chars, same ids).
+  const fb = { en: ['tell me a joke', "didn't get that"], hinglish: ['mujhe motivation chahiye yaar', 'samajh nahi aaya'], hi: ['मुझे मोटिवेशन चाहिए', 'समझ नहीं आया'] };
+  for (const [lang, [q, want]] of Object.entries(fb)) {
+    const r = say(q);
+    const ok = r.intent === null && r.lang === lang && r.text.includes(want) && r.buttons
+      && r.buttons.map((b) => b.id).join() === 'mb_workout,mb_diet,mb_progress' && r.buttons.every((b) => b.title.length <= 20)
+      && JSON.stringify(r.buttons.map((b) => b.title)) === JSON.stringify(Object.values(bot.BUTTON_TITLES[lang]));
+    check(`fallback in ${lang}: "${want}" + ${lang} buttons`, ok, JSON.stringify(r));
+  }
+  check('button titles <= 20 chars in every language', Object.values(bot.BUTTON_TITLES).every((b) => Object.values(b).every((x) => x.length <= 20)));
+
+  // Language memory: neutral messages ("78", "ok") and button taps keep the member's last language.
+  const mm = fresh();
+  bot.reply(mm, 'aaj ka workout', t);
+  let r = bot.reply(mm, '78', t);
+  check('neutral "78" after Hinglish -> weight logged, reply stays Hinglish', r.intent === 'weight' && r.lang === 'hinglish' && r.text.includes('log ho gaya'), r.text);
+  r = bot.reply(mm, bot.BUTTON_PROMPTS.mb_progress, t, { button: true });
+  check('button tap after Hinglish -> progress in Hinglish', r.intent === 'progress' && r.lang === 'hinglish' && r.text.includes('Aapki progress'), r.text);
+  bot.reply(mm, 'मेरा लक्ष्य', t);
+  r = bot.reply(mm, 'ok', t);
+  check('"ok" after Devanagari -> acknowledgement in Devanagari with Hindi buttons', r.intent === 'thanks' && r.lang === 'hi' && r.text.includes('आपका स्वागत है') && r.buttons[0].title === bot.BUTTON_TITLES.hi.mb_workout, r.text);
+  r = bot.reply(mm, 'thanks bhai', t);
+  check('"thanks bhai" -> Hinglish acknowledgement, not "didn\'t get that"', r.intent === 'thanks' && r.lang === 'hinglish' && r.text.includes('Koi baat nahi'), r.text);
+  r = bot.reply(mm, 'my diet', t);
+  check('switching back to English -> English reply', r.lang === 'en' && /Your diet plan/.test(r.text), r.text);
 }
 
 // ---------- API ----------
@@ -244,7 +336,9 @@ async function chatChecks() {
   s = await sim('m2', { text: "today's workout" });
   check("today's workout -> member's plan for today", s.status === 200 && s.text.includes(w.title) && (w.rest || s.text.includes(`${w.exercises[0].sets} x ${w.exercises[0].reps}`)), s.text);
   const s2 = await sim('m2', { text: 'aaj ka workout' });
-  check('Hinglish "aaj ka workout" -> same answer (deterministic)', s2.text === s.text, s2.text);
+  check('Hinglish "aaj ka workout" -> same plan, Hinglish reply', s2.text.includes(`Aapka aaj ka workout (${w.day}): ${w.title}`) && (w.rest || s2.text.includes(`${w.exercises[0].sets} x ${w.exercises[0].reps}`)) && !/[\u0900-\u097F]/.test(s2.text), s2.text);
+  const s3 = await sim('m2', { text: 'आज का वर्कआउट' });
+  check('Devanagari "आज का वर्कआउट" -> same plan, Devanagari reply', s3.text.includes('आज का वर्कआउट') && s3.text.includes(w.title), s3.text);
   s = await sim('m2', { text: 'my diet' });
   check('my diet -> kcal, macros, veg meals', s.text.includes('1600 kcal') && s.text.includes('Moong dal chilla') && /protein \d+ g/.test(s.text), s.text);
   s = await sim('m2', { text: 'khana kya hai' });
@@ -269,7 +363,11 @@ async function chatChecks() {
   s = await sim('m2', { text: 'fees due?' });
   check('fees due? -> amount, due date, status', s.text.includes('₹8,400') && s.text.includes(members.fmtDate(members.addDays(t, 4))) && /due in 4 days/.test(s.text), s.text);
   s = await sim('m4', { text: 'kab due hai' }, '+91 90000 00003');
-  check('Hinglish "kab due hai" -> overdue fee', s.text.includes('₹1,800') && /overdue by 6 days/.test(s.text), s.text);
+  check('Hinglish "kab due hai" -> overdue fee, in Hinglish', s.text.includes('₹1,800') && s.text.includes('6 din se overdue') && s.text.includes('Front desk pe'), s.text);
+  s = await sim('m4', { text: 'फीस कब देनी है' }, '+91 90000 00003');
+  check('Devanagari "फीस कब देनी है" -> overdue fee, in Devanagari', s.text.includes('₹1,800') && s.text.includes('6 दिन से बकाया'), s.text);
+  s = await sim('m4', { text: 'mujhe motivation chahiye yaar' }, '+91 90000 00003');
+  check('Hinglish unmatched -> Hinglish fallback + Hinglish buttons', s.messages[0].type === 'buttons' && /samajh nahi aaya/.test(s.text) && s.messages[0].buttons[0].title === 'Aaj ka workout', JSON.stringify(s.messages));
   s = await sim('m2', { text: 'my goal' });
   check('my goal -> goal weight + target date', s.text.includes('62 kg') && s.text.includes('4 sessions/week'), s.text);
   s = await sim('m1', { text: 'streak' }, '+91 90000 00004');
