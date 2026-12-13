@@ -11,7 +11,8 @@
     "test": "node tests/run-tests.js",
     "test:mock": "node tests/run-tests.js",
     "test:fakes": "node tests/run-fakes.js",
-    "test:whatsapp": "node tests/run-fakes.js whatsapp whatsapp-gemini-fake unconfigured"
+    "test:whatsapp": "node tests/run-fakes.js whatsapp whatsapp-gemini-fake unconfigured",
+    "test:members": "node tests/run-fakes.js members members-gemini-fake"
   },
   "engines": {
     "node": ">=18"

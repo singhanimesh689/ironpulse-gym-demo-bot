@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Owner / trainer dashboard (demo) - IronPulse Fitness</title>
+  <meta name="description" content="Demo owner dashboard for a fictional gym: members, attendance, fees, diet and workout plans.">
+  <meta name="theme-color" content="#0b0d12">
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/members.css">
+</head>
+<body>
+  <div class="demo-banner" role="note">Demo with fictional gym and fictional members. No real data.</div>
+
+  <main class="container mm-page">
+    <div class="mm-head">
+      <h1>Owner / trainer dashboard <span class="badge">Demo</span></h1>
+      <nav aria-label="Demo pages">
+        <a class="btn btn-ghost btn-sm" href="/">Home</a>
+        <a class="btn btn-ghost btn-sm" href="/member">Member view</a>
+        <a class="btn btn-ghost btn-sm" href="/whatsapp-demo">WhatsApp demo</a>
+        <button class="btn btn-ghost btn-sm" id="reset" type="button">Reset demo data</button>
+      </nav>
+    </div>
+    <p class="mm-note">IronPulse Fitness is a fictional gym and every member below is invented. Data lives in memory, is shared by all visitors, and resets on restart. Reminders are simulated - nothing is ever sent.</p>
+    <p class="mm-status" id="status" role="status" aria-live="polite"></p>
+
+    <section class="mm-kpis" id="kpis" aria-label="Key numbers"></section>
+
+    <section class="card" aria-labelledby="members-h">
+      <h2 id="members-h">Members</h2>
+      <div class="mm-toolbar">
+        <div role="group" aria-label="Filter members" id="filters">
+          <button type="button" class="mm-filter" data-filter="all" aria-pressed="true">All</button>
+          <button type="button" class="mm-filter" data-filter="overdue" aria-pressed="false">Fees overdue</button>
+          <button type="button" class="mm-filter" data-filter="inactive" aria-pressed="false">Not seen in 7+ days</button>
+          <button type="button" class="mm-filter" data-filter="goal" aria-pressed="false">Goal reached or close</button>
+        </div>
+        <label class="sr-only" for="search">Search members</label>
+        <input id="search" type="search" placeholder="Search name, plan or goal" autocomplete="off">
+        <button class="btn btn-primary btn-sm" id="bulk" type="button">Remind all overdue (simulated)</button>
+      </div>
+      <div class="mm-wrap">
+        <table class="mm-table resp">
+          <thead><tr><th scope="col">Name</th><th scope="col">Plan</th><th scope="col">Goal</th><th scope="col">Last visit</th><th scope="col">Streak</th><th scope="col">Fee</th><th scope="col">Weight now → goal</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <p class="muted small" id="empty" hidden>No members match this filter.</p>
+    </section>
+
+    <div class="mm-grid mm-two" style="margin-top:16px">
+      <section class="card" aria-labelledby="att-h">
+        <h2 id="att-h">Attendance - last 14 days</h2>
+        <table class="mm-table"><tbody id="att-rows"></tbody></table>
+      </section>
+      <section class="card" aria-labelledby="gone-h">
+        <h2 id="gone-h">Not seen recently</h2>
+        <label class="small muted" for="gone-days">Not seen in at least
+          <select class="mm-select" id="gone-days"><option value="3">3 days</option><option value="7" selected>7 days</option><option value="14">14 days</option></select>
+        </label>
+        <ul class="mm-log" id="gone" style="margin-top:12px"></ul>
+      </section>
+    </div>
+
+    <section class="card" id="detail" aria-live="polite" style="margin-top:16px" hidden></section>
+  </main>
+
+  <dialog class="mm-dialog" id="preview" aria-labelledby="preview-h">
+    <header><h2 id="preview-h">WhatsApp message preview</h2><button class="icon-btn" id="preview-close" type="button" aria-label="Close preview">✕</button></header>
+    <div class="mm-sim">Simulated - nothing was sent</div>
+    <div class="body" id="preview-body"></div>
+  </dialog>
+
+  <script src="/members-ui.js"></script>
+  <script src="/owner.js"></script>
+</body>
+</html>

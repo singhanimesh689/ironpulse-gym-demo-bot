@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <title>Member view (demo) - IronPulse Fitness</title>
+  <meta name="description" content="Demo member app for a fictional gym: today's workout, diet, goal, progress, attendance and fees.">
+  <meta name="theme-color" content="#0b0d12">
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/members.css">
+</head>
+<body>
+  <div class="demo-banner" role="note">Demo with fictional gym and fictional members. No real data.</div>
+  <main class="container mm-page mm-member">
+    <div class="mm-head">
+      <h1>Member view <span class="badge">Demo</span></h1>
+      <nav aria-label="Demo pages">
+        <a class="btn btn-ghost btn-sm" href="/">Home</a>
+        <a class="btn btn-ghost btn-sm" href="/owner">Owner dashboard</a>
+      </nav>
+    </div>
+    <p class="mm-status" id="status" role="status" aria-live="polite"></p>
+    <div id="app" class="mm-grid"><p class="muted">Loading demo data…</p></div>
+    <p class="muted small" style="margin-top:20px">Fictional member, in-memory demo data shared with the owner dashboard and WhatsApp demo. It resets when the demo restarts.</p>
+  </main>
+  <script src="/members-ui.js"></script>
+  <script src="/member.js"></script>
+</body>
+</html>

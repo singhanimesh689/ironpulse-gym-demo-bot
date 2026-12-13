@@ -6,7 +6,10 @@
   const input = $('#input');
   const numberInput = $('#number');
   const NUMBER_KEY = 'wa-demo-number';
+  const chatAs = $('#chat-as');
   let busy = false;
+  // "Chat as" a fictional demo member ('' = new visitor / receptionist bot). ?member=ID preselects one.
+  let member = new URLSearchParams(location.search).get('member') || '';
 
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const time = () => new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
@@ -65,7 +68,7 @@
       const res = await fetch('/api/whatsapp-sim', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ from: numberInput.value, ...payload }),
+        body: JSON.stringify({ from: numberInput.value, ...(member ? { member } : {}), ...payload }),
       });
       const data = await res.json().catch(() => ({}));
       typing.remove();
@@ -88,6 +91,29 @@
   function intro() {
     log.innerHTML = '';
     note('Demo preview - messages are not sent to WhatsApp. Say hi to start.');
+    if (member) note('Chatting as a fictional demo member. Check-ins and weight logs here show up on the owner dashboard (shared demo data, resettable).');
+  }
+
+  function applyMember() {
+    $('#auto-row').hidden = !member;
+    $('#member-note').hidden = !member;
+    const url = new URL(location.href);
+    if (member) url.searchParams.set('member', member); else url.searchParams.delete('member');
+    history.replaceState(null, '', url);
+  }
+
+  // Bot-initiated sample message (fee reminder / nudge / weekly summary) shown as an incoming bubble.
+  async function automated(type) {
+    if (!member || busy) return;
+    try {
+      const res = await fetch(`/api/members/${encodeURIComponent(member)}/messages`);
+      const data = await res.json().catch(() => ({}));
+      const m = (data.messages || []).find((x) => x.type === type);
+      if (!res.ok || !m) { note(data.error || 'Could not load the sample message.'); return; }
+      add(`<span class="auto-label">${esc(m.label)} - automated message (demo)</span>${render(m.text)}<span class="meta">${time()}</span>`, 'msg in');
+    } catch {
+      note('Could not reach the server.');
+    }
   }
 
   async function reset() {
@@ -117,6 +143,22 @@
     $('#mock-note').hidden = !c.mockMode;
   }).catch(() => {});
 
+  document.querySelectorAll('[data-auto]').forEach((b) => b.addEventListener('click', () => automated(b.dataset.auto)));
+  chatAs.addEventListener('change', () => {
+    member = chatAs.value;
+    applyMember();
+    reset().then(() => send({ text: 'hi' }, 'hi'));
+  });
+
+  // Fill "Chat as" with the fictional demo members (unknown ?member= falls back to the receptionist).
+  const membersReady = fetch('/api/members').then((r) => r.json()).then((d) => {
+    for (const m of d.members || []) chatAs.add(new Option(`${m.name} (demo member)`, m.id));
+  }).catch(() => {}).then(() => {
+    if (![...chatAs.options].some((o) => o.value === member)) member = '';
+    chatAs.value = member;
+    applyMember();
+  });
+
   // Every page load is a fresh conversation: reset the server-side session, then say hi so the greeting + buttons show.
-  reset().then(() => send({ text: 'hi' }, 'hi'));
+  membersReady.then(reset).then(() => send({ text: 'hi' }, 'hi'));
 })();

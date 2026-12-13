@@ -9,6 +9,7 @@ const leads = require('./lib/leads');
 const provider = require('./lib/providers');
 const { runTurn } = require('./lib/chat-core');
 const whatsapp = require('./lib/whatsapp');
+const { membersRouter } = require('./lib/members-routes');
 
 const PORT = Number(process.env.PORT) || 3000;
 const MOCK_MODE = provider.mockMode;
@@ -53,6 +54,7 @@ function rateLimiter({ max, windowMs }) {
 const chatLimiter = rateLimiter({ max: 30, windowMs: 10 * 60 * 1000 });
 const loginLimiter = rateLimiter({ max: 10, windowMs: 10 * 60 * 1000 });
 const simLimiter = rateLimiter({ max: 30, windowMs: 10 * 60 * 1000 });
+const memberLimiter = rateLimiter({ max: 60, windowMs: 10 * 60 * 1000 }); // member demo actions (check-in, weight, pay, remind, reset)
 
 // ---------- public API ----------
 app.get('/health', (req, res) => res.json({ ok: true, mode: MOCK_MODE ? 'mock' : 'live' }));
@@ -69,6 +71,9 @@ app.get('/api/config', (req, res) => {
 app.get('/whatsapp-demo', (req, res) => res.sendFile(path.join(__dirname, 'public', 'whatsapp-demo.html')));
 app.post('/api/whatsapp-sim', simLimiter, whatsapp.simRoute);
 app.post('/api/whatsapp-sim/reset', whatsapp.simResetRoute);
+
+// Member-management demo (fictional members, in memory): /owner, /member/:id, /api/members/...
+app.use(membersRouter({ limiter: memberLimiter }));
 
 app.post('/api/chat', chatLimiter, async (req, res) => {
   const { sessionId, message } = req.body || {};
@@ -158,6 +163,10 @@ app.get('/api/admin/leads.csv', requireAdmin, async (req, res) => {
   res.send('﻿' + leads.toCSV(await leads.listLeads())); // BOM so Excel reads UTF-8 (Hindi/Kannada)
 });
 
+// Same icon as index.html's data-URI, so pages without an icon link don't log a /favicon.ico 404.
+const FAVICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#ff5a1f"/><path d="M9 16h14M7 12v8M25 12v8M11 10v12M21 10v12" stroke="white" stroke-width="2.5" stroke-linecap="round"/></svg>';
+app.get('/favicon.ico', (req, res) => res.type('image/svg+xml').set('Cache-Control', 'public, max-age=86400').send(FAVICON));
+
 // ---------- static + errors ----------
 app.use(express.static(path.join(__dirname, 'public')));
 
@@ -172,7 +181,7 @@ app.use((err, req, res, next) => {
 });
 
 app.listen(PORT, () => {
-  console.log(`IronPulse demo bot on http://localhost:${PORT}  (admin: /admin)`);
+  console.log(`IronPulse demo bot on http://localhost:${PORT}  (admin: /admin, owner demo: /owner)`);
   if (provider.warning) console.warn(`WARNING: ${provider.warning}`);
   console.log(provider.describe());
   console.log(whatsapp.describe());

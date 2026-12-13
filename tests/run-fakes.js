@@ -29,6 +29,9 @@ const RUNS = [
   { name: 'whatsapp', fake: null, graph: true, tests: 'run-whatsapp-tests.js', env: { AI_PROVIDER: 'mock', ...WA_ENV } },
   { name: 'whatsapp-gemini-fake', fake: 'fake-gemini.js', graph: true, tests: 'run-whatsapp-tests.js', env: { AI_PROVIDER: 'gemini', GEMINI_API_KEY: 'fake-key', GEMINI_BASE_URL: 'URL', ...WA_ENV } },
   { name: 'unconfigured', fake: null, tests: 'run-whatsapp-tests.js', testEnv: { WA_MODE: 'unconfigured' }, env: { AI_PROVIDER: 'mock' } },
+  // Member-management demo: plain-code answers, so the gemini-fake run proves the AI is never called for member intents.
+  { name: 'members', fake: null, tests: 'run-member-tests.js', env: { AI_PROVIDER: 'mock' } },
+  { name: 'members-gemini-fake', fake: 'fake-gemini.js', tests: 'run-member-tests.js', env: { AI_PROVIDER: 'gemini', GEMINI_API_KEY: 'fake-key', GEMINI_BASE_URL: 'URL' } },
 ];
 
 function start(file, env, tag) {

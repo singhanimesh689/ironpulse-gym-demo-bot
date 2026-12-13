@@ -14,12 +14,15 @@
     a { color: var(--teal); }
     .top { width: 100%; max-width: 420px; padding: 16px 12px 10px; display: grid; gap: 8px; }
     .top-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .top-row[hidden] { display: none; }
     .back { font-size: .9rem; text-decoration: none; font-weight: 600; margin-right: auto; }
     .number { display: flex; align-items: center; gap: 6px; font-size: .85rem; color: var(--muted); }
     .number input { font: inherit; font-size: 16px; width: 170px; padding: 6px 10px; border: 1px solid #c4ccd0; border-radius: 8px; background: #fff; color: var(--text); }
     .btn { font: inherit; font-size: .85rem; font-weight: 600; padding: 7px 12px; border-radius: 8px; border: 1px solid #c4ccd0; background: #fff; color: var(--text); cursor: pointer; }
     .btn:hover { background: #f5f6f6; }
     .caption { margin: 0; font-size: .8rem; color: var(--muted); }
+    .number select { font: inherit; font-size: 16px; padding: 6px 8px; border: 1px solid #c4ccd0; border-radius: 8px; background: #fff; color: var(--text); max-width: 260px; }
+    .auto-label { display: block; font-size: .68rem; font-weight: 700; color: var(--teal-dark); margin-bottom: 3px; }
 
     .phone { width: 100%; max-width: 400px; height: min(760px, calc(100dvh - 150px)); min-height: 480px; margin: 0 auto 24px; border-radius: 34px; border: 10px solid #1f2c33; background: var(--chat-bg); box-shadow: 0 20px 50px rgba(0,0,0,.18); overflow: hidden; display: flex; flex-direction: column; }
     .wa-header { background: var(--teal); color: #fff; display: flex; align-items: center; gap: 10px; padding: 10px 12px; }
@@ -79,7 +82,19 @@
     <div class="top-row">
       <label class="number" for="number">Your number <input id="number" type="tel" inputmode="tel" autocomplete="off" value="+91 98765 43210"></label>
     </div>
-    <p class="caption">Preview of the WhatsApp channel. Same bot logic as the real WhatsApp webhook.</p>
+    <div class="top-row">
+      <label class="number" for="chat-as">Chat as:
+        <select id="chat-as"><option value="">New visitor (receptionist bot)</option></select>
+      </label>
+    </div>
+    <div class="top-row" id="auto-row" hidden>
+      <span class="number">Simulate automated message:</span>
+      <button class="btn" type="button" data-auto="fee">Fee reminder</button>
+      <button class="btn" type="button" data-auto="missed">Missed-workout nudge</button>
+      <button class="btn" type="button" data-auto="weekly">Weekly progress summary</button>
+    </div>
+    <p class="caption" id="caption">Preview of the WhatsApp channel. Same bot logic as the real WhatsApp webhook.</p>
+    <p class="caption" id="member-note" hidden>Member mode (demo): fictional member, answered by plain code (no AI). Demo data is shared with the <a href="/owner">owner dashboard</a> and can be reset there.</p>
   </div>
 
   <main class="phone" aria-label="WhatsApp preview (demo)">

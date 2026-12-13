@@ -232,6 +232,43 @@ Sources: Meta pricing page https://developers.facebook.com/docs/whatsapp/pricing
 Meta INR rate card (Gupshup-hosted copy of Meta's INR card) https://www.gupshup.ai/resources/wp-content/uploads/2026/11/INR_Oct2026.pdf ,
 Mint article https://www.livemint.com/technology/whatsapp-business-platform-gets-costlier-from-today-what-indian-businesses-need-to-know-about-new-messaging-charges-11790836512655.html
 
+## Member management demo
+
+A second pitch for gym owners: what the gym can run for its **existing members** - diet plans, workout plans,
+targets, attendance, fee reminders, goal weight and progress. Everything uses **8 fictional members** (m1-m8,
+names like "Rahul K.", no phone numbers) kept **in memory**: changes are shared by all visitors and are lost on
+restart/redeploy (or with the "Reset demo data" button). The data is **seeded relative to today** at every start
+(join dates, check-ins over the last 60 days, weekly weigh-ins, fee due dates), so it never looks stale: there is
+always a mix of paid / due soon / due today / overdue fees, members with 10+ day streaks, members not seen for
+6-14 days and one brand-new member. "Today" is the date in India (IST).
+
+It works **without any AI key**: member features are plain code. Even with `AI_PROVIDER=gemini`/`claude`, member
+messages in the WhatsApp simulator are answered by `lib/member-bot.js` before the AI provider is ever involved.
+
+| Page | What it shows |
+|---|---|
+| `/owner` (alias `/dashboard`) | Owner / trainer dashboard: KPI cards, members table (plan, goal, last visit, streak, fee badge, weight now → goal with progress bar), filters (fees overdue / not seen 7+ days / goal reached or close) and search, 14-day attendance strip, "not seen in 3/7/14 days" list, per-member detail (weight chart with goal line, measurements, targets, weekly workout plan, diet plan, 30-day calendar, fee status) with simulated actions: fee reminder, missed-workout nudge, weekly summary, mark paid, check in, log weight, bulk "remind all overdue". |
+| `/member/:id` (and `/member` to choose) | Member view, mobile first: greeting, today's workout, today's diet, goal ring + ETA, weight chart, measurements, attendance (streak, calendar, "Check in" button), fee status, link to chat. Unknown id → 404 page. |
+| `/whatsapp-demo?member=m2` | WhatsApp simulator "Chat as" a member: "today's workout" / "aaj ka workout", "my diet" / "khana", "my progress", "log weight 78" / "mera weight 78", "check in" / "I'm at the gym", "fees due?" / "kab due hai", "my goal", "attendance" / "streak", "help" (with 3 reply buttons). Unmatched messages get the member menu (never the AI). "Simulate automated message" adds a fee reminder, missed-workout nudge or weekly summary as an incoming bubble. Default "New visitor" mode is the unchanged receptionist bot. |
+
+**Reminders are simulated.** Nothing is sent to WhatsApp, SMS or e-mail: the API returns the exact message text that
+would be sent and logs it on the member as "sent (simulated)".
+
+API (JSON, every response has `demo: true`; mutating routes are rate limited to 60 per 10 min per IP):
+
+| Method + path | Notes |
+|---|---|
+| `GET /api/members` | Summary list + KPIs (active, checked in today, fees overdue count + amount, not seen 7+ days, avg visits/week) |
+| `GET /api/members/:id` | Full detail (plans, history, measurements, 30-day attendance, ETA, simulated reminder log) |
+| `GET /api/members/:id/messages` | The three sample automated messages (fee reminder, missed-workout nudge, weekly progress) |
+| `POST /api/members/:id/checkin` | Records today's visit; a second call the same day returns `already: true` |
+| `POST /api/members/:id/weight` `{kg}` | 20-300 kg, else 400; updates history + current weight |
+| `POST /api/members/:id/pay` | Demo payment: next due date moves one plan period forward |
+| `POST /api/members/:id/remind` `{type: fee\|missed\|weekly}` | Returns the preview text, `sent: false`; logs it |
+| `POST /api/members-demo/reset` | Restores the seed |
+
+Ids must look like `m1`..`m8`; anything else is a 404. Design notes: [SPEC-MEMBERS.md](SPEC-MEMBERS.md).
+
 ## Project structure
 
 ```
@@ -248,9 +285,15 @@ lib/sessions.js        In-memory chat sessions (TTL, caps, safe history trimming
 lib/chat-core.js       Channel-neutral runTurn() shared by the web chat and WhatsApp
 lib/whatsapp.js        WhatsApp channel: webhook verify/signature, parsing, dedupe, rate limit, greeting buttons, Graph sends, simulator
 lib/whatsapp-format.js Markdown -> WhatsApp formatting + splitting long replies
-public/                index.html, styles.css, app.js, admin.html, admin.js, whatsapp-demo.html/.js (simulator)
+lib/members.js         Member demo: in-memory fictional members, relative seeding, pure helpers, actions, message texts
+lib/members-seed.js    Member specs + workout/diet templates (offsets from today)
+lib/member-bot.js      Deterministic member intents (English + Hinglish) for the WhatsApp simulator, no AI
+lib/members-routes.js  /owner, /member/:id pages + /api/members... routes
+public/                index.html, styles.css, app.js, admin.html, admin.js, whatsapp-demo.html/.js (simulator),
+                       owner.html/.js, member.html/.js, members-ui.js (shared escaping + SVG charts), members.css
 tests/run-tests.js     End-to-end tests against a running server
 tests/run-whatsapp-tests.js  WhatsApp webhook + simulator tests (needs tests/fake-graph.js)
+tests/run-member-tests.js    Member demo: unit checks + API, pages and member chat in the simulator
 tests/fake-anthropic.js  Fake Anthropic API to test the Claude path offline
 tests/fake-gemini.js   Fake Gemini API to test the Gemini path offline
 tests/fake-graph.js    Fake Graph API (WhatsApp send endpoint) to test the WhatsApp channel offline
@@ -263,9 +306,15 @@ data/leads.json        Created on first lead (git-ignored)
 Everything in one command (no real keys needed, nothing is sent to Google or Anthropic):
 
 ```bash
-npm run test:fakes     # all 6 runs on ports 5101-5118 (FAKES_BASE_PORT=5100 to move them)
+npm run test:fakes     # all 8 runs on ports 5101-5124 (FAKES_BASE_PORT=5100 to move them)
 npm run test:whatsapp  # only the 3 WhatsApp runs
+npm run test:members   # only the 2 member-demo runs
 ```
+
+The `members` (mock) and `members-gemini-fake` runs execute `tests/run-member-tests.js`: unit checks of the seed and
+helpers in `lib/members.js` and the intent matcher in `lib/member-bot.js`, the `/api/members` API (validation, 404s,
+check-in idempotence, weight log, pay, simulated reminders, reset), the pages, and member chat through
+`/api/whatsapp-sim`. The gemini-fake run asserts the fake Gemini server received **no** request for member intents.
 
 Runs: `mock`, `claude-fake`, `gemini-fake` (web chat, `tests/run-tests.js`), then `whatsapp` (mock provider) and
 `whatsapp-gemini-fake` (webhook + simulator against `tests/fake-graph.js`, `tests/run-whatsapp-tests.js`) and
